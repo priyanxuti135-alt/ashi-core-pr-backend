@@ -1,0 +1,268 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Department {
+  FOUNDER
+  CO_FOUNDER
+  SALES
+  EDITING
+  SOCIAL_MEDIA_MANAGER
+  GRAPHIC_DESIGNER
+  HR
+  ACCOUNTS
+  WEBSITE_DEVELOPER
+  VIDEO_EDITOR
+  PHOTOGRAPHER
+  INTERN
+  OTHER
+}
+
+enum Role {
+  EMPLOYEE
+  ADMIN
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  LEAVE
+  HALF_DAY
+}
+
+enum CallStatus {
+  INTERESTED
+  NOT_INTERESTED
+  CALL_BACK
+  MEETING_FIXED
+  FOLLOW_UP_REQUIRED
+}
+
+enum Priority {
+  HIGH
+  MEDIUM
+  LOW
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum ReportType {
+  DAILY
+  WEEKLY
+  MONTHLY
+  ATTENDANCE
+}
+
+model User {
+  id            String     @id @default(cuid())
+  fullName      String
+  email         String     @unique
+  department    Department
+  role          Role       @default(EMPLOYEE)
+  passwordHash  String?    // optional: for admin/local-password login, if added later
+  active        Boolean    @default(true)
+  createdAt     DateTime   @default(now())
+  updatedAt     DateTime   @updatedAt
+
+  otps          OtpRequest[]
+  attendances   Attendance[]
+  salesLeads    SalesLead[]
+  editingLogs   EditingLog[]
+  socialLogs    SocialLog[]
+  journalEntries CoFounderJournal[]
+  leaveRequests LeaveRequest[]
+  notifications Notification[]
+  reports       Report[]
+  auditLogs     AuditLog[]
+
+  @@index([department])
+}
+
+model OtpRequest {
+  id          String   @id @default(cuid())
+  userId      String?
+  user        User?    @relation(fields: [userId], references: [id])
+  fullName    String
+  email       String
+  department  Department
+  codeHash    String   // OTP is hashed at rest, never stored in plaintext
+  expiresAt   DateTime
+  consumed    Boolean  @default(false)
+  requestedAt DateTime @default(now())
+  requestIp   String?
+}
+
+model Attendance {
+  id          String            @id @default(cuid())
+  userId      String
+  user        User              @relation(fields: [userId], references: [id])
+  date        DateTime          @db.Date
+  status      AttendanceStatus  @default(PRESENT)
+  loginTime   DateTime?
+  logoutTime  DateTime?
+  workingHrs  Float?
+  createdAt   DateTime          @default(now())
+
+  @@unique([userId, date])
+  @@index([date])
+}
+
+model SalesLead {
+  id                String     @id @default(cuid())
+  userId            String
+  user              User       @relation(fields: [userId], references: [id])
+  clientName        String
+  phone             String
+  businessName      String?
+  businessAddress   String?
+  websiteUrl        String?
+  googleMapsLink     String?
+  instagramLink     String?
+  facebookLink      String?
+  contactPerson     String?
+  businessCategory  String?
+  leadSource        String?
+  callTime          DateTime?
+  callDurationMins  Int?
+  callStatus        CallStatus @default(FOLLOW_UP_REQUIRED)
+  budget            String?
+  priority          Priority   @default(MEDIUM)
+  notes             String?
+  nextFollowUp      DateTime?
+  createdAt         DateTime   @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model EditingLog {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  projectName     String
+  clientName      String?
+  videoType       String?
+  videoDuration   String?
+  startTime       DateTime?
+  endTime         DateTime?
+  softwareUsed    String?
+  thumbnailDone   Boolean  @default(false)
+  revisions       Int      @default(0)
+  exportStatus    String   @default("Pending")
+  driveLink       String?
+  finalVideoLink  String?
+  pendingTasks    String?
+  completedTasks  String?
+  remarks         String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model SocialLog {
+  id               String   @id @default(cuid())
+  userId           String
+  user             User     @relation(fields: [userId], references: [id])
+  campaignName     String?
+  clientName       String?
+  postsCreated     Int      @default(0)
+  reelsCreated     Int      @default(0)
+  storiesPosted    Int      @default(0)
+  captionsWritten  String?
+  hashtagsUsed     String?
+  instagramLink    String?
+  facebookLink     String?
+  linkedinLink     String?
+  youtubeLink      String?
+  engagement       Int      @default(0)
+  reach            Int      @default(0)
+  likes            Int      @default(0)
+  comments         Int      @default(0)
+  shares           Int      @default(0)
+  followersGained  Int      @default(0)
+  pendingWork      String?
+  completedWork    String?
+  ideas            String?
+  notes            String?
+  createdAt        DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model CoFounderJournal {
+  id              String   @id @default(cuid())
+  userId          String
+  user            User     @relation(fields: [userId], references: [id])
+  todaysWork      String?
+  meetings        String?
+  decisions       String?
+  problemsFaced   String?
+  solutions       String?
+  businessUpdates String?
+  clientUpdates   String?
+  pendingApprovals String?
+  goalsAchieved   String?
+  futurePlans     String?
+  createdAt       DateTime @default(now())
+
+  @@index([userId, createdAt])
+}
+
+model LeaveRequest {
+  id        String      @id @default(cuid())
+  userId    String
+  user      User        @relation(fields: [userId], references: [id])
+  startDate DateTime    @db.Date
+  endDate   DateTime    @db.Date
+  reason    String?
+  status    LeaveStatus @default(PENDING)
+  createdAt DateTime    @default(now())
+  decidedAt DateTime?
+  decidedBy String?
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  user      User     @relation(fields: [userId], references: [id])
+  title     String
+  body      String
+  type      String   @default("general") // followup, meeting, deadline, attendance, leave, announcement, birthday
+  read      Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  @@index([userId, read])
+}
+
+model Report {
+  id          String     @id @default(cuid())
+  userId      String
+  user        User       @relation(fields: [userId], references: [id])
+  type        ReportType
+  periodLabel String
+  fileUrl     String?    // where the generated PDF is stored (e.g. S3/Cloudinary URL) or local path
+  emailedTo   String?
+  emailedAt   DateTime?
+  createdAt   DateTime   @default(now())
+
+  @@index([userId, type])
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  userId    String?
+  user      User?    @relation(fields: [userId], references: [id])
+  action    String
+  detail    String?
+  ip        String?
+  createdAt DateTime @default(now())
+}
